@@ -252,7 +252,9 @@ function buildWorldLevelRaw(worldId, isSubLevel = false) {
     const coinAt = (cx, cy) => coins.push({ x: cx * TILE + 12, y: cy * TILE + 12, w: 24, h: 24, collected: false });
 
     if (variant === 0) {
-      // DK 글자 동전방
+      // DK 글자 동전방: 돌계단을 밟고 돌 선반 위에서 점프해 글자 동전을 모은다
+      addHardBlock(4, 12);
+      for (let tx = 6; tx <= 15; tx++) addHardBlock(tx, 9);
       const dCoins = [[6, 4], [6, 5], [6, 6], [6, 7], [6, 8], [7, 4], [8, 5], [8, 6], [8, 7], [7, 8]];
       const kCoins = [[11, 4], [11, 5], [11, 6], [11, 7], [11, 8], [14, 4], [13, 5], [12, 6], [13, 7], [14, 8]];
       [...dCoins, ...kCoins].forEach(([cx, cy]) => coinAt(cx, cy));
@@ -271,13 +273,14 @@ function buildWorldLevelRaw(worldId, isSubLevel = false) {
       addBox(16, 3, 'apple');
       for (let tx = 19; tx <= 23; tx++) { coinAt(tx, 12); coinAt(tx, 11); }
     } else {
-      // 스프링 하늘방: 스프링을 밟고 높은 선반의 동전을 모은다
+      // 스프링 하늘방: 스프링을 그냥 밟기만 해도(보잉~) 돌 선반 위로 올라간다
+      // 스프링 최고 높이는 발 기준 약 6칸 위 → 선반은 그보다 1칸 이상 낮게
+      addBox(4, 9, 'star');
       springs.push({ x: 6 * TILE, y: 12 * TILE, w: TILE, h: TILE, compress: 0 });
       springs.push({ x: 15 * TILE, y: 12 * TILE, w: TILE, h: TILE, compress: 0 });
-      for (let tx = 8; tx <= 12; tx++) { addBrick(tx, 6); coinAt(tx, 5); coinAt(tx, 4); }
-      for (let tx = 17; tx <= 21; tx++) { addBrick(tx, 5); coinAt(tx, 4); coinAt(tx, 3); }
-      addBox(10, 10, 'star');
-      addBox(19, 9, 'heart');
+      for (let tx = 8; tx <= 12; tx++) { addHardBlock(tx, 8); coinAt(tx, 7); coinAt(tx, 6); }
+      for (let tx = 17; tx <= 21; tx++) { addHardBlock(tx, 7); coinAt(tx, 6); coinAt(tx, 5); }
+      addBox(19, 10, 'heart');
       addCoinArc(22, 11, 4);
     }
 
@@ -369,7 +372,7 @@ function buildWorldLevelRaw(worldId, isSubLevel = false) {
     // ==================== WORLD 1-2: 신비한 지하 동굴 ====================
     addGroundRange(0, 22);
     for (let tx = 4; tx <= 40; tx++) {
-      if (tx < 16 || tx > 20) addBrick(tx, 2);
+      if (tx < 15 || tx > 20) addBrick(tx, 2); // 15~20은 천장 위 비밀길로 올라가는 구멍
     }
     addBox(7, 9, 'apple');
     addBox(10, 9, 'flame');
@@ -381,6 +384,7 @@ function buildWorldLevelRaw(worldId, isSubLevel = false) {
     addHardBlock(14, 8);
     addHardBlock(15, 6);
     addHardBlock(16, 4);
+    addHardBlock(19, 3); // 천장 위로 올라서는 디딤돌 (큰 DK도 머리가 안 걸리게)
 
     starCoins.push({ index: 0, x: 26 * TILE + 4, y: 0.6 * TILE, w: 40, h: 40, collected: alreadySavedStars[0] });
     addCoinArc(21, 1, 5);
@@ -915,6 +919,27 @@ function buildWorldLevel(worldId, isSubLevel = false) {
     const main = buildWorldLevel(worldId, false);
     const exitLog = level.blocks.find((b) => b.type === 'log' && b.warpTarget === 'main');
     if (exitLog && main.secretExit) exitLog.warpReturnX = main.secretExit.x;
+  }
+
+  // 0.4) 상자 바로 아래 설 곳과의 틈이 큰 DK 키(66px)보다 좁으면 상자를 한 칸 올린다
+  //      (작은 DK만 칠 수 있는 상자 방지)
+  const standTops = level.blocks.filter((b) => b.type !== 'hidden');
+  for (const bx of level.blocks.filter((b) => b.type === 'box')) {
+    const below = standTops.filter((o) => o !== bx && o.x < bx.x + bx.w && o.x + o.w > bx.x && o.y >= bx.y + bx.h);
+    if (!below.length) continue;
+    const top = Math.min(...below.map((o) => o.y));
+    const gap = top - (bx.y + bx.h);
+    if (gap > 0 && gap < 70) {
+      const ny = bx.y - TILE;
+      const blocked = level.blocks.some((o) => o !== bx && o.x < bx.x + bx.w && o.x + o.w > bx.x && o.y < ny + TILE && o.y + o.h > ny);
+      if (!blocked && ny >= TILE) bx.y = ny;
+    }
+  }
+
+  // 0.5) 블록 안에 묻힌 동전은 빈칸이 나올 때까지 위로 올린다 (먹을 수 없는 동전 방지)
+  const solidHit = (c) => level.blocks.some((b) => b.type !== 'hidden' && c.x < b.x + b.w && c.x + c.w > b.x && c.y < b.y + b.h && c.y + c.h > b.y);
+  for (const c of level.coins) {
+    for (let k = 0; k < 6 && solidHit(c); k++) c.y -= TILE;
   }
 
   // 1) 체크포인트: 쉬움일수록 촘촘하게

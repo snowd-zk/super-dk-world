@@ -1,6 +1,6 @@
 // SUPER DK WORLD 서비스 워커: 한 번 열면 인터넷 없이도 실행된다.
 // 파일을 고친 뒤에는 아래 버전을 올려야 기기에 새 버전이 내려간다.
-const CACHE_NAME = 'super-dk-world-v3.2.0';
+const CACHE_NAME = 'super-dk-world-v3.3.0';
 const ASSETS = [
   './',
   './index.html',

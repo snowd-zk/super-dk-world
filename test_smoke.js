@@ -1,46 +1,7 @@
 // SUPER DK WORLD v3 자동 점검: 브라우저 없이 게임 코드를 불러와 봇으로 전 월드를 플레이한다.
 // 실행: node test_smoke.js
-const fs = require('fs');
-const path = require('path');
-const vm = require('vm');
 const assert = require('assert');
-
-// 무엇을 불러도 조용히 받아 주는 가짜 DOM
-function stub() {
-  const fn = function () {};
-  return new Proxy(fn, {
-    get(t, k) {
-      if (k === Symbol.toPrimitive) return () => 0;
-      if (k === 'width' || k === 'height' || k === 'offsetWidth' || k === 'clientWidth' || k === 'clientHeight') return 160;
-      if (!(k in t)) t[k] = stub();
-      return t[k];
-    },
-    set(t, k, v) { t[k] = v; return true; },
-    apply() { return stub(); },
-    construct() { return stub(); }
-  });
-}
-
-const store = {};
-const sandbox = {
-  console, Math, JSON, Date, Number, String, Object, Array, Set, Map, Symbol, Promise, parseFloat, parseInt, isNaN,
-  setTimeout: () => 0, clearTimeout: () => {}, requestAnimationFrame: () => 0,
-  localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } },
-  document: stub(), navigator: { maxTouchPoints: 0 }, location: { search: '', hostname: 'localhost', protocol: 'file:' },
-  getComputedStyle: () => ({ getPropertyValue: () => '160px' }),
-  innerWidth: 1280, innerHeight: 800
-};
-sandbox.window = sandbox;
-sandbox.window.addEventListener = () => {};
-sandbox.window.matchMedia = () => ({ matches: false });
-sandbox.module = undefined;
-vm.createContext(sandbox);
-
-for (const f of ['sprites', 'audio', 'levels', 'game', 'controls', 'render', 'ui']) {
-  vm.runInContext(fs.readFileSync(path.join(__dirname, 'js', f + '.js'), 'utf8'), sandbox, { filename: f + '.js' });
-}
-
-const run = (code) => vm.runInContext(code, sandbox);
+const run = require('./tools/sandbox').makeRunner(__dirname);
 
 // 1) 스프라이트 줄 길이
 assert.strictEqual(run('validateSprites().join("; ")'), '', '스프라이트 줄 길이가 맞아야 한다');
@@ -149,4 +110,42 @@ for (let w = 1; w <= 10; w++) {
   assert.ok(r.star && r.coins >= 15, `월드 ${w} 비밀방에 별 상자와 동전`);
 }
 console.log('✔ 비밀 보물방 왕복: ' + secrets.join('  '));
+
+// 9) 지형 규칙: 블록에 묻힌 동전 없음, 상자 아래 틈이 큰 DK 키보다 좁지 않음 (전 월드·난이도)
+for (const diff of ['easy', 'normal', 'hard']) {
+  run(`setDifficulty('${diff}')`);
+  const bad = run(`(() => {
+    const out = [];
+    for (let w = 1; w <= 10; w++) for (const sub of [false, true]) {
+      const l = buildWorldLevel(w, sub);
+      const solid = l.blocks.filter((b) => b.type !== 'hidden');
+      for (const c of l.coins) if (solid.some((b) => c.x < b.x + b.w && c.x + c.w > b.x && c.y < b.y + b.h && c.y + c.h > b.y)) out.push(w + (sub ? '비밀' : '') + ' 묻힌 동전 ' + Math.round(c.x / TILE) + '@' + Math.round(c.y / TILE));
+      for (const bx of l.blocks.filter((b) => b.type === 'box')) {
+        const below = solid.filter((o) => o !== bx && o.x < bx.x + bx.w && o.x + o.w > bx.x && o.y >= bx.y + bx.h);
+        if (!below.length) continue;
+        const gap = Math.min(...below.map((o) => o.y)) - (bx.y + bx.h);
+        if (gap > 0 && gap < 70) out.push(w + (sub ? '비밀' : '') + ' 낮은 상자 ' + Math.round(bx.x / TILE) + '@' + Math.round(bx.y / TILE));
+      }
+    }
+    return out.join(', ');
+  })()`);
+  assert.strictEqual(bad, '', diff + ' 지형 규칙 위반');
+}
+console.log('✔ 묻힌 동전·낮은 상자 없음 (전 월드·난이도)');
+
+// 10) 비밀방 3종: 아이 기준(스프링 요령 없이)·6% 여유로 작은/큰 DK 모두 모든 동전·상자·나가는 통나무에 닿는다
+//     본 스테이지 전체 검수는 시간이 걸려 따로 돌린다: node tools/reach_check.js
+run(`setDifficulty('easy')`);
+const rooms = [];
+for (const w of [1, 2, 3]) {
+  for (const power of [0, 1]) {
+    const r = JSON.parse(run(`JSON.stringify(reachCheck(${w}, 'sublevel', ${power}, { margin: 0.06 }))`));
+    const miss = [...r.missCoins, ...r.missStars, ...r.missBoxes, ...r.missLogs];
+    assert.strictEqual(miss.join(','), '', `비밀방(월드 ${w}) ${power ? '큰' : '작은'} DK가 닿지 못함`);
+    assert.strictEqual(r.offTop, 0, `비밀방(월드 ${w}) 천장 위로 빠져나감`);
+    rooms.push(`${['DK 글자방', '계단 탑', '스프링방'][secretIdx(w)]} ${power ? '큰' : '작은'}DK ✔`);
+  }
+}
+function secretIdx(w) { return run(`secretVariant(${w})`); }
+console.log('✔ 비밀방 도달: ' + rooms.join('  '));
 console.log('모든 점검 통과');
