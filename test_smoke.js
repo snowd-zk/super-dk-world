@@ -103,9 +103,9 @@ assert.strictEqual(pit.state, 'PLAYING');
 console.log('✔ 방울 구조 규칙 정상');
 
 // 5) 월드 3: 날아다니는 적·도토리 대포 없음
-const w3 = run(`(() => { const l = buildWorldLevel(3); return { fly: l.enemies.filter((e) => e.type === 'flysnail').length, cannons: l.cannons.length }; })()`);
-assert.strictEqual(JSON.stringify(w3), '{"fly":0,"cannons":0}', '월드 3에는 날아다니는 것이 없어야 한다');
-console.log('✔ 월드 3 날아다니는 적 없음');
+const w3 = run(`(() => { const l = buildWorldLevel(3); return { fly: l.enemies.filter((e) => e.type === 'flysnail').length, cannons: l.cannons.length, moving: l.movingPlatforms.filter((m) => m.vx || m.vy).length }; })()`);
+assert.strictEqual(JSON.stringify(w3), '{"fly":0,"cannons":0,"moving":0}', '월드 3에는 날아다니는 것이 없어야 한다');
+console.log('✔ 월드 3 날아다니는 적·움직이는 발판 없음');
 
 // 6) 보스 체력 10, 별 한 번에 즉시 승리하지 않음
 for (const d of ['easy', 'normal', 'hard']) {

@@ -438,18 +438,10 @@ function buildWorldLevelRaw(worldId, isSubLevel = false) {
 
     addHardBlock(25, 8); addHardBlock(25, 9); // 돌기둥 (날아오는 도토리 없음)
 
-    movingPlatforms.push({
-      x: 28 * TILE,
-      y: 10 * TILE,
-      w: TILE * 3.5,
-      h: 24,
-      minX: 27 * TILE,
-      maxX: 34 * TILE,
-      minY: 10 * TILE,
-      maxY: 10 * TILE,
-      vx: 1.8,
-      vy: 0
-    });
+    // 움직이지 않는 구름 발판 두 개 (공중에서 움직이는 것 없음)
+    const cloud = (tx, ty) => movingPlatforms.push({ x: tx * TILE, y: ty * TILE, w: TILE * 3.5, h: 24, minX: tx * TILE, maxX: tx * TILE, minY: ty * TILE, maxY: ty * TILE, vx: 0, vy: 0 });
+    cloud(27, 10);
+    cloud(31.5, 10);
 
     addGroundRange(36, 46, 11);
     addBox(39, 7, 'flame');
@@ -457,20 +449,9 @@ function buildWorldLevelRaw(worldId, isSubLevel = false) {
 
     addHardBlock(46, 9); addHardBlock(46, 10);
 
-    movingPlatforms.push({
-      x: 48 * TILE,
-      y: 9 * TILE,
-      w: TILE * 3.5,
-      h: 24,
-      minX: 48 * TILE,
-      maxX: 48 * TILE,
-      minY: 5 * TILE,
-      maxY: 11 * TILE,
-      vx: 0,
-      vy: -1.6
-    });
+    cloud(47.25, 9);
 
-    starCoins.push({ index: 1, x: 49 * TILE + 4, y: 3 * TILE, w: 40, h: 40, collected: alreadySavedStars[1] });
+    starCoins.push({ index: 1, x: 49 * TILE + 4, y: 6 * TILE, w: 40, h: 40, collected: alreadySavedStars[1] });
 
     addPlank(52, 9);
     addPlank(53, 9);

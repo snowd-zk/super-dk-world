@@ -332,6 +332,14 @@ function boot() {
   const isLocalDev = ['localhost', '127.0.0.1'].includes(location.hostname);
   if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !isLocalDev) {
     window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });
+    // 새 버전이 설치되면 한 번만 새로고침해서 바로 새 파일로 바꾼다 (첫 설치 때는 하지 않음)
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || reloaded || currentState === GAME_STATE.PLAYING) return;
+      reloaded = true;
+      location.reload();
+    });
   }
 }
 
