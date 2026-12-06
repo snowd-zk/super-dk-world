@@ -1587,21 +1587,21 @@ const DIFFICULTY = {
     label: '쉬움', icon: '🐣', hint: '처음이라면 여기서 시작!',
     hearts: 5, pitCostsHeart: false, enemySpeed: 0.55, enemyThin: 3, gentleEnemies: true,
     plankFrames: 100, cannonEvery: 320, acornSpeed: 2.2, chomperSafe: 130, chomperRise: 1.0,
-    firebarSpeed: 0.5, platformSpeed: 0.7, bossHp: 3, bossFireEvery: 230, bossShotSpeed: 2.8, bossSpeed: 0.7,
+    firebarSpeed: 0.5, platformSpeed: 0.7, bossHp: 10, starBoxes: 4, starFrames: 900, bossFireEvery: 230, bossShotSpeed: 2.8, bossSpeed: 0.7,
     invincibleFrames: 170, jumpCut: 0.75, checkpoints: 3, respawnPower: 1
   },
   normal: {
     label: '보통', icon: '🦊', hint: '조금 익숙해졌다면',
     hearts: 4, pitCostsHeart: true, enemySpeed: 0.8, enemyThin: 0, gentleEnemies: false,
     plankFrames: 60, cannonEvery: 240, acornSpeed: 3.0, chomperSafe: 90, chomperRise: 1.3,
-    firebarSpeed: 0.8, platformSpeed: 0.85, bossHp: 4, bossFireEvery: 170, bossShotSpeed: 3.8, bossSpeed: 0.85,
+    firebarSpeed: 0.8, platformSpeed: 0.85, bossHp: 10, starBoxes: 3, starFrames: 780, bossFireEvery: 170, bossShotSpeed: 3.8, bossSpeed: 0.85,
     invincibleFrames: 130, jumpCut: 0.65, checkpoints: 2, respawnPower: 1
   },
   hard: {
     label: '도전', icon: '🦁', hint: '아빠랑 대결할 때',
     hearts: 3, pitCostsHeart: true, enemySpeed: 1.0, enemyThin: 0, gentleEnemies: false,
     plankFrames: 36, cannonEvery: 180, acornSpeed: 3.8, chomperSafe: 64, chomperRise: 1.5,
-    firebarSpeed: 1.0, platformSpeed: 1.0, bossHp: 5, bossFireEvery: 135, bossShotSpeed: 4.8, bossSpeed: 1.0,
+    firebarSpeed: 1.0, platformSpeed: 1.0, bossHp: 10, starBoxes: 2, starFrames: 660, bossFireEvery: 135, bossShotSpeed: 4.8, bossSpeed: 1.0,
     invincibleFrames: 100, jumpCut: 0.55, checkpoints: 1, respawnPower: 0
   }
 };
@@ -1808,20 +1808,43 @@ function buildWorldLevelRaw(worldId, isSubLevel = false) {
   const alreadySavedStars = saveData.starCoins[worldId] || [false, false, false];
 
   if (isSubLevel) {
-    // ==================== SUB-LEVEL: Underground Coin Vault ====================
+    // ==================== 비밀 보물방 (월드마다 3가지 모양 중 하나) ====================
+    const variant = secretVariant(worldId);
     addGroundRange(0, 33);
     for (let tx = 0; tx <= 33; tx++) addBrick(tx, 0);
+    const coinAt = (cx, cy) => coins.push({ x: cx * TILE + 12, y: cy * TILE + 12, w: 24, h: 24, collected: false });
 
-    const dCoins = [[6, 4], [6, 5], [6, 6], [6, 7], [6, 8], [7, 4], [8, 5], [8, 6], [8, 7], [7, 8]];
-    const kCoins = [[11, 4], [11, 5], [11, 6], [11, 7], [11, 8], [14, 4], [13, 5], [12, 6], [13, 7], [14, 8]];
-    [...dCoins, ...kCoins].forEach(([cx, cy]) => {
-      coins.push({ x: cx * TILE + 12, y: cy * TILE + 12, w: 24, h: 24, collected: false });
-    });
+    if (variant === 0) {
+      // DK 글자 동전방
+      const dCoins = [[6, 4], [6, 5], [6, 6], [6, 7], [6, 8], [7, 4], [8, 5], [8, 6], [8, 7], [7, 8]];
+      const kCoins = [[11, 4], [11, 5], [11, 6], [11, 7], [11, 8], [14, 4], [13, 5], [12, 6], [13, 7], [14, 8]];
+      [...dCoins, ...kCoins].forEach(([cx, cy]) => coinAt(cx, cy));
+      addBox(18, 8, 'star');
+      addBox(19, 8, 'flame');
+      addCoinArc(20, 5, 5);
+    } else if (variant === 1) {
+      // 계단 보물탑: 돌계단을 올라 꼭대기 상자를 연다
+      for (let step = 0; step < 6; step++) {
+        for (let h = 0; h <= step; h++) addHardBlock(6 + step, 12 - h);
+        coinAt(6 + step, 11 - step - 1);
+      }
+      for (let tx = 12; tx <= 17; tx++) addHardBlock(tx, 7);
+      for (let tx = 12; tx <= 17; tx++) coinAt(tx, 6);
+      addBox(14, 3, 'star');
+      addBox(16, 3, 'apple');
+      for (let tx = 19; tx <= 23; tx++) { coinAt(tx, 12); coinAt(tx, 11); }
+    } else {
+      // 스프링 하늘방: 스프링을 밟고 높은 선반의 동전을 모은다
+      springs.push({ x: 6 * TILE, y: 12 * TILE, w: TILE, h: TILE, compress: 0 });
+      springs.push({ x: 15 * TILE, y: 12 * TILE, w: TILE, h: TILE, compress: 0 });
+      for (let tx = 8; tx <= 12; tx++) { addBrick(tx, 6); coinAt(tx, 5); coinAt(tx, 4); }
+      for (let tx = 17; tx <= 21; tx++) { addBrick(tx, 5); coinAt(tx, 4); coinAt(tx, 3); }
+      addBox(10, 10, 'star');
+      addBox(19, 9, 'heart');
+      addCoinArc(22, 11, 4);
+    }
 
-    addBox(18, 8, 'star');
-    addBox(19, 8, 'flame');
-    addCoinArc(20, 5, 5);
-
+    // 나가는 통나무 (돌아갈 위치는 buildWorldLevel이 본 맵의 출구 통나무로 채운다)
     addLog(26, 3, 13, false, 'main', 58 * TILE, 10 * TILE);
 
     checkpoint = null;
@@ -1830,12 +1853,12 @@ function buildWorldLevelRaw(worldId, isSubLevel = false) {
     return {
       worldId,
       isSubLevel: true,
-      meta: WORLD_METADATA[2],
+      meta: WORLD_METADATA[worldId],
       blocks,
       enemies: [],
       coins,
       starCoins: [],
-      springs: [],
+      springs,
       movingPlatforms: [],
       firebars: [],
       planks,
@@ -1965,7 +1988,7 @@ function buildWorldLevelRaw(worldId, isSubLevel = false) {
     enemies.push({ type: 'slime', x: 67 * TILE, y: 11 * TILE, vx: -1.6 });
 
   } else if (worldId === 3) {
-    // ==================== WORLD 1-3: 구름 다리 하늘길 ====================
+    // ==================== WORLD 1-3: 구름 다리 하늘길 (날아다니는 적·대포 없음) ====================
     addGroundRange(0, 14);
     addBox(6, 9, 'apple');
     addBox(9, 9, 'flame');
@@ -1976,7 +1999,7 @@ function buildWorldLevelRaw(worldId, isSubLevel = false) {
 
     starCoins.push({ index: 0, x: 21 * TILE + 4, y: 5 * TILE, w: 40, h: 40, collected: alreadySavedStars[0] });
 
-    addCannon(25, 8); // 도토리 대포 #1
+    addHardBlock(25, 8); addHardBlock(25, 9); // 돌기둥 (날아오는 도토리 없음)
 
     movingPlatforms.push({
       x: 28 * TILE,
@@ -1995,7 +2018,7 @@ function buildWorldLevelRaw(worldId, isSubLevel = false) {
     addBox(39, 7, 'flame');
     checkpoint = { x: 42 * TILE, y: 8 * TILE, reached: false };
 
-    addCannon(46, 9); // 도토리 대포 #2
+    addHardBlock(46, 9); addHardBlock(46, 10);
 
     movingPlatforms.push({
       x: 48 * TILE,
@@ -2015,7 +2038,7 @@ function buildWorldLevelRaw(worldId, isSubLevel = false) {
     addPlank(52, 9);
     addPlank(53, 9);
     addGroundRange(54, 66, 9);
-    addCannon(63, 7); // 도토리 대포 #3
+    addHardBlock(63, 7); addHardBlock(63, 8);
 
     springs.push({ x: 65 * TILE, y: 8 * TILE, w: TILE, h: TILE, compress: 0 });
     starCoins.push({ index: 2, x: 68 * TILE + 4, y: 2 * TILE, w: 40, h: 40, collected: alreadySavedStars[2] });
@@ -2030,9 +2053,9 @@ function buildWorldLevelRaw(worldId, isSubLevel = false) {
     }
     goal = { x: 88 * TILE, y: 2 * TILE, height: 10 * TILE };
 
-    enemies.push({ type: 'flysnail', x: 22 * TILE, y: 7 * TILE, baseY: 7 * TILE, vx: -1.2, phase: 0 });
+    enemies.push({ type: 'slime', x: 22 * TILE, y: 8 * TILE, vx: -1.2 });
     enemies.push({ type: 'hedgehog', x: 38 * TILE, y: 9 * TILE, vx: -1.4 });
-    enemies.push({ type: 'flysnail', x: 56 * TILE, y: 6 * TILE, baseY: 6 * TILE, vx: -1.2, phase: 1.5 });
+    enemies.push({ type: 'snail', x: 58 * TILE, y: 7 * TILE, vx: -1.2 });
     enemies.push({ type: 'hedgehog', x: 74 * TILE, y: 10 * TILE, vx: -1.4 });
 
   } else if (worldId === 4) {
@@ -2318,11 +2341,11 @@ function groundTopAt(level, tx) {
   return best;
 }
 
-function columnIsOpen(level, tx, topY) {
+function columnIsOpen(level, tx, topY, rows = 4) {
   const x0 = tx * TILE;
   return !level.blocks.some((b) =>
     b.type !== 'groundTop' && b.type !== 'ground' &&
-    b.x < x0 + TILE && b.x + b.w > x0 && b.y + b.h > topY - 4 * TILE && b.y < topY);
+    b.x < x0 + TILE && b.x + b.w > x0 && b.y + b.h > topY - rows * TILE && b.y < topY);
 }
 
 function findCheckpointSpot(level, targetTx, taken) {
@@ -2339,11 +2362,142 @@ function findCheckpointSpot(level, targetTx, taken) {
   return null;
 }
 
+// 비밀 보물방 모양: 월드 1은 DK 글자방, 나머지는 세 가지를 돌아가며
+function secretVariant(worldId) {
+  return worldId === 1 ? 0 : [1, 2, 0][(worldId - 2) % 3];
+}
+
+const SECRET_THEMES = ['cave', 'crystal', 'cave'];
+
+// 통나무 두 개(입구·출구)를 놓을 평평하고 빈 땅 찾기
+// 땅 위 tx 칸에 2칸 높이 통나무를 세워도 길을 막지 않는지 본다.
+// relax 0: 엄격 / 1: 동전·적은 치우고 놓기 / 2: 머리 위 여유를 3칸으로 완화
+function logSpotY(level, tx, avoidTx, relax) {
+  const near = (arr, r) => arr.some((o) => Math.abs(o.x / TILE - tx) < r);
+  const y = groundTopAt(level, tx);
+  if (y === null) return null;
+  for (let k = -1; k <= 2; k++) {
+    if (groundTopAt(level, tx + k) !== y) return null;
+    const rows = k === -1 || k === 2 ? 3 : relax >= 2 ? 3 : 4; // 통나무 위에 설 자리, 양옆은 다가갈 자리
+    if (!columnIsOpen(level, tx + k, y, rows)) return null;
+  }
+  // 구덩이 바로 앞은 점프 도움닫기 자리라 피한다
+  if (groundTopAt(level, tx - 2) === null || groundTopAt(level, tx + 3) === null) return null;
+  if (avoidTx.some((a) => Math.abs(a - tx) < 4)) return null;
+  if (level.chompers.some((p) => Math.abs(p.logX / TILE - tx) < 5)) return null;
+  if (near(level.planks, 3) || near(level.cannons, 4)) return null;
+  // 스프링·움직이는 발판으로 뛰어오르는 도움닫기 구간은 비워 둔다
+  if (level.springs.some((o) => tx + 2 >= o.x / TILE - 7 && tx - 1 <= o.x / TILE + 3)) return null;
+  if (level.firebars.some((f) => Math.abs(f.x / TILE - tx) < 5)) return null;
+  if (near(level.starCoins, 2)) return null;
+  if (level.movingPlatforms.some((m) => tx + 2 >= m.minX / TILE - 7 && tx - 1 <= (m.maxX + m.w) / TILE + 3)) return null;
+  if (relax === 0) {
+    if (near(level.enemies, 2)) return null;
+    if (level.coins.some((c) => c.x >= (tx - 1) * TILE && c.x < (tx + 3) * TILE && c.y > y - 5 * TILE)) return null;
+  }
+  return y;
+}
+
+// 자동 배치로는 길을 막기 쉬운 하늘길 월드는 손으로 정한 자리 [입구, 출구]
+const SECRET_LOG_FIXED = { 3: [4, 56] };
+
+function addSecretLogs(level, worldId) {
+  const isLog = (b) => b.type === 'log';
+  if (worldId === 1) { // 월드 1은 원래 레벨에 입구(24)·출구(58)가 있다
+    const exit = level.blocks.find((b) => isLog(b) && !b.warpTarget && b.x === 58 * TILE);
+    level.secretExit = exit ? { x: exit.x } : null;
+    return;
+  }
+  const endTx = Math.floor((level.goal ? level.goal.x : level.lever ? level.lever.x : 88 * TILE) / TILE);
+  const avoid = level.blocks.filter(isLog).map((b) => b.x / TILE);
+  if (level.checkpoint) avoid.push(level.checkpoint.x / TILE);
+  // 입구는 앞쪽 1/4 즈음, 출구는 입구보다 9칸 이상 앞(6할 즈음). 자리가 없으면 규칙을 조금씩 완화
+  let pick = null;
+  const fixed = SECRET_LOG_FIXED[worldId];
+  if (fixed) pick = { entry: { tx: fixed[0], y: groundTopAt(level, fixed[0]) }, exit: { tx: fixed[1], y: groundTopAt(level, fixed[1]) } };
+  for (let relax = 0; relax <= 2 && !pick; relax++) {
+    const spots = [];
+    for (let tx = 6; tx <= endTx - 12; tx++) {
+      const y = logSpotY(level, tx, avoid, relax);
+      if (y !== null) spots.push({ tx, y });
+    }
+    const entryTarget = endTx * 0.28;
+    const entries = spots.filter((s) => s.tx <= endTx * 0.55).sort((p, q) => Math.abs(p.tx - entryTarget) - Math.abs(q.tx - entryTarget));
+    for (const entry of entries) {
+      const exitTarget = Math.max(entry.tx + 12, endTx * 0.6);
+      const exits = spots.filter((s) => s.tx > entry.tx + 8).sort((p, q) => Math.abs(p.tx - exitTarget) - Math.abs(q.tx - exitTarget));
+      if (exits.length) { pick = { entry, exit: exits[0] }; break; }
+    }
+  }
+  if (!pick) return;
+  const mk = (spot, warp) => ({ x: spot.tx * TILE, y: spot.y - 2 * TILE, w: 2 * TILE, h: 2 * TILE, type: 'log', warpTarget: warp, warpReturnX: 0, warpReturnY: 0 });
+  for (const spot of [pick.entry, pick.exit]) {
+    // 통나무에 겹치는 동전은 통나무 위로 올리고, 바로 옆 적은 비켜 준다
+    const x0 = (spot.tx - 1) * TILE;
+    const x1 = (spot.tx + 3) * TILE;
+    level.coins = level.coins.filter((c) => !(c.x >= x0 && c.x < x1 && c.y > spot.y - 5 * TILE));
+    level.enemies = level.enemies.filter((e) => Math.abs(e.x / TILE - spot.tx) >= 2);
+  }
+  level.blocks.push(mk(pick.entry, 'sublevel'));
+  level.blocks.push(mk(pick.exit, null));
+  level.secretExit = { x: pick.exit.tx * TILE };
+}
+
+// 무적 별 상자를 난이도 목표 개수만큼 고르게 채운다
+function addStarBoxes(level) {
+  const starBoxes = () => level.blocks.filter((b) => b.type === 'box' && b.content === 'star');
+  const endTx = Math.floor((level.goal ? level.goal.x : level.lever ? level.lever.x : 88 * TILE) / TILE);
+  for (const f of [0.14, 0.4, 0.62, 0.84, 0.28, 0.72]) {
+    if (starBoxes().length >= DIFF.starBoxes) break;
+    const target = Math.round(endTx * f);
+    if (starBoxes().some((b) => Math.abs(b.x / TILE - target) < 10)) continue;
+    for (let d = 0; d <= 18; d++) {
+      const tx = target + (d % 2 ? -Math.ceil(d / 2) : Math.ceil(d / 2));
+      const y = groundTopAt(level, tx);
+      if (y === null || tx < 4 || tx > endTx - 6) continue;
+      if (groundTopAt(level, tx - 1) !== y || groundTopAt(level, tx + 1) !== y) continue;
+      if (!columnIsOpen(level, tx, y, 6) || !columnIsOpen(level, tx - 1, y, 6) || !columnIsOpen(level, tx + 1, y, 6)) continue;
+      const by = y - 4 * TILE;
+      if (level.coins.some((c) => Math.abs(c.x - tx * TILE) < TILE && Math.abs(c.y - by) < TILE * 1.5)) continue;
+      if (level.starCoins.some((c) => Math.abs(c.x - tx * TILE) < TILE * 1.5 && Math.abs(c.y - by) < TILE * 2)) continue;
+      if (level.checkpoints && level.checkpoints.some((c) => Math.abs(c.x - tx * TILE) < TILE * 2)) continue;
+      if (level.springs.some((o) => Math.abs(o.x - tx * TILE) < TILE * 2.5)) continue; // 스프링 위를 막지 않게
+      if (level.blocks.some((o) => (o.type === 'log' || o.type === 'plank' || o.type === 'cannon') && o.x < (tx + 2) * TILE && o.x + o.w > (tx - 1) * TILE)) continue;
+      level.blocks.push({ x: tx * TILE, y: by, w: TILE, h: TILE, type: 'box', content: 'star', hit: false, bumpY: 0 });
+      break;
+    }
+  }
+  // 빈 땅이 모자라면 동전 상자를 별 상자로 바꾼다 (서로 떨어진 것부터)
+  const coinBoxes = level.blocks.filter((b) => b.type === 'box' && b.content === 'coin');
+  for (const b of coinBoxes) {
+    if (starBoxes().length >= DIFF.starBoxes) break;
+    if (starBoxes().some((sb) => Math.abs(sb.x - b.x) < 8 * TILE)) continue;
+    b.content = 'star';
+  }
+  for (const b of coinBoxes) {
+    if (starBoxes().length >= DIFF.starBoxes) break;
+    if (b.content === 'coin') b.content = 'star';
+  }
+  // 그래도 모자라면 다른 별과 멀리 떨어진 불꽃 상자를 별 상자로 바꾼다
+  for (const b of level.blocks.filter((o) => o.type === 'box' && o.content === 'flame')) {
+    if (starBoxes().length >= DIFF.starBoxes) break;
+    if (!starBoxes().some((sb) => Math.abs(sb.x - b.x) < 8 * TILE)) b.content = 'star';
+  }
+}
+
 function buildWorldLevel(worldId, isSubLevel = false) {
   const level = buildWorldLevelRaw(worldId, isSubLevel);
-  level.theme = isSubLevel ? 'cave' : (WORLD_THEME[worldId] || 'grass');
+  level.theme = isSubLevel ? SECRET_THEMES[secretVariant(worldId)] : (WORLD_THEME[worldId] || 'grass');
   level.widthTiles = isSubLevel ? 34 : 95;
   level.signs = [];
+
+  // 0) 비밀 보물방 입구·출구 통나무
+  if (!isSubLevel) addSecretLogs(level, worldId);
+  if (isSubLevel) {
+    const main = buildWorldLevel(worldId, false);
+    const exitLog = level.blocks.find((b) => b.type === 'log' && b.warpTarget === 'main');
+    if (exitLog && main.secretExit) exitLog.warpReturnX = main.secretExit.x;
+  }
 
   // 1) 체크포인트: 쉬움일수록 촘촘하게
   const cps = [];
@@ -2358,6 +2512,9 @@ function buildWorldLevel(worldId, isSubLevel = false) {
   }
   cps.sort((a, b) => a.x - b.x);
   level.checkpoints = cps;
+
+  // 1.5) 무적 별 상자
+  if (!isSubLevel) addStarBoxes(level);
 
   // 2) 적: 수를 줄이고 느리게
   let enemies = level.enemies;
@@ -3385,7 +3542,7 @@ function updateGame() {
         spawnFloatingText(player.x, player.y - 15, '🔥 불꽃 DK 변신!', '#fb923c');
       } else if (it.type === 'star') {
         sfx.powerUp();
-        player.starTimer = 660;
+        player.starTimer = DIFF.starFrames;
         spawnFloatingText(player.x, player.y - 15, '⭐ 반짝 무적!', '#fde047');
       } else if (it.type === 'heart') {
         hearts = DIFF.hearts;
@@ -3709,7 +3866,7 @@ function updateGame() {
         damageBoss(1, '🦶 머리 콩!', '#fb923c');
       } else if (boss.alive && boss.hurtTimer <= 0 && aabb(player, bossHurtBox)) {
         if (player.starTimer > 0) {
-          damageBoss(boss.hp, '⭐ 별의 힘!', '#fde047');
+          damageBoss(2, '⭐ 별의 힘!', '#fde047');
         } else {
           handlePlayerDamage('boss');
         }

@@ -991,7 +991,7 @@ function updateGame() {
         spawnFloatingText(player.x, player.y - 15, '🔥 불꽃 DK 변신!', '#fb923c');
       } else if (it.type === 'star') {
         sfx.powerUp();
-        player.starTimer = 660;
+        player.starTimer = DIFF.starFrames;
         spawnFloatingText(player.x, player.y - 15, '⭐ 반짝 무적!', '#fde047');
       } else if (it.type === 'heart') {
         hearts = DIFF.hearts;
@@ -1315,7 +1315,7 @@ function updateGame() {
         damageBoss(1, '🦶 머리 콩!', '#fb923c');
       } else if (boss.alive && boss.hurtTimer <= 0 && aabb(player, bossHurtBox)) {
         if (player.starTimer > 0) {
-          damageBoss(boss.hp, '⭐ 별의 힘!', '#fde047');
+          damageBoss(2, '⭐ 별의 힘!', '#fde047');
         } else {
           handlePlayerDamage('boss');
         }
